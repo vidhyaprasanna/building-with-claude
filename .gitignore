@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+.env
+.claude/settings.local.json
+.claude/hook-log.jsonl
+CLAUDE.local.md
