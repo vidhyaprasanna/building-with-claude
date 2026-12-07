@@ -45,6 +45,10 @@ class Inventory:
         if quantity <= 0:
             raise ValueError("quantity must be positive")
         item = self.get(sku)
+        if quantity > item.quantity:
+            raise OutOfStock(
+                f"cannot remove {quantity} of {sku}: only {item.quantity} in stock"
+            )
         item.quantity -= quantity
         return item
 

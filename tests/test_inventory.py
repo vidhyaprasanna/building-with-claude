@@ -1,6 +1,6 @@
 import pytest
 
-from app.inventory import Inventory, Item, UnknownItem
+from app.inventory import Inventory, Item, OutOfStock, UnknownItem
 
 
 @pytest.fixture
@@ -33,6 +33,17 @@ def test_remove_stock_reduces_quantity(inv):
 def test_remove_stock_rejects_zero(inv):
     with pytest.raises(ValueError):
         inv.remove_stock("APL-1", 0)
+
+
+def test_remove_stock_more_than_available_raises_and_keeps_stock(inv):
+    with pytest.raises(OutOfStock):
+        inv.remove_stock("BAN-1", 5)
+    assert inv.get("BAN-1").quantity == 4
+
+
+def test_remove_stock_can_take_exactly_all(inv):
+    inv.remove_stock("BAN-1", 4)
+    assert inv.get("BAN-1").quantity == 0
 
 
 def test_total_value_counts_quantity(inv):
