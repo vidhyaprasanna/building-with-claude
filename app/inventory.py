@@ -49,4 +49,4 @@ class Inventory:
         return item
 
     def total_value_cents(self) -> int:
-        return sum(item.price_cents for item in self._items.values())
+        return sum(item.price_cents * item.quantity for item in self._items.values())
