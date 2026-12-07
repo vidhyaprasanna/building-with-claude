@@ -54,3 +54,11 @@ class Inventory:
 
     def total_value_cents(self) -> int:
         return sum(item.price_cents * item.quantity for item in self._items.values())
+
+    def average_price_cents(self) -> int:
+        """Mean price per SKU (quantity ignored), halves rounded up, integer-only."""
+        count = len(self._items)
+        if count == 0:
+            return 0
+        total = sum(item.price_cents for item in self._items.values())
+        return (2 * total + count) // (2 * count)

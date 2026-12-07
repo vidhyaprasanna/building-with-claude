@@ -49,3 +49,27 @@ def test_remove_stock_can_take_exactly_all(inv):
 def test_total_value_counts_quantity(inv):
     # 50c * 10 apples + 25c * 4 bananas
     assert inv.total_value_cents() == 600
+
+
+def test_average_price_cents_rounds_half_up(inv):
+    # (50 + 25) / 2 = 37.5 -> 38
+    result = inv.average_price_cents()
+    assert result == 38
+    assert isinstance(result, int)
+
+
+def test_average_price_cents_ignores_quantity(inv):
+    inv.add(Item("CHR-1", "Cherry", 15, 1000))
+    # (50 + 25 + 15) / 3 = 30, regardless of stock levels
+    assert inv.average_price_cents() == 30
+
+
+def test_average_price_cents_rounds_below_half_down(inv):
+    inv.add(Item("CHR-1", "Cherry", 26, 1))
+    inv.add(Item("DAT-1", "Date", 0, 1))
+    # (50 + 25 + 26 + 0) / 4 = 25.25 -> 25
+    assert inv.average_price_cents() == 25
+
+
+def test_average_price_cents_empty_inventory_returns_zero():
+    assert Inventory().average_price_cents() == 0
