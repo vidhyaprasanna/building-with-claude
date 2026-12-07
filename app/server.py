@@ -34,7 +34,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802 (name required by BaseHTTPRequestHandler)
         if self.path == "/health":
-            return self._send(200, {"status": "UP"})
+            return self._send(
+                200, {"status": "UP", "items": len(INVENTORY.list_items())}
+            )
         if self.path == "/items":
             return self._send(200, [asdict(i) for i in INVENTORY.list_items()])
         if self.path.startswith("/items/"):

@@ -28,7 +28,7 @@ Code that disagrees with this file is a bug.
 
 | Method | Path | Success | Errors |
 |---|---|---|---|
-| GET | `/health` | 200 `{"status": "UP"}` | |
+| GET | `/health` | 200 `{"status": "UP", "items": <number of SKUs>}` | |
 | GET | `/items` | 200, list of items sorted by SKU | |
 | GET | `/items/{sku}` | 200, the item | 404 `{"error": "..."}` for unknown SKU |
 | POST | `/items/{sku}/sell` (capstone, not built yet) | 200, the updated item | 400 invalid quantity, 404 unknown SKU, 409 out of stock |
