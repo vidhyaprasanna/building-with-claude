@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "properties": {
+    "safe": {
+      "type": "boolean",
+      "description": "true only if the diff introduces no correctness problems"
+    },
+    "summary": { "type": "string" },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string" },
+          "severity": { "type": "string", "enum": ["low", "high"] },
+          "problem": { "type": "string" },
+          "spec_rule": { "type": "string" }
+        },
+        "required": ["file", "severity", "problem"]
+      }
+    }
+  },
+  "required": ["safe", "summary", "issues"]
+}
