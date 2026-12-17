@@ -24,20 +24,31 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def call(base: str, path: str):
+def call(base: str, path: str, body=None):
+    """GET when body is None, otherwise POST body as JSON. Returns (status, JSON)."""
+    data = None if body is None else json.dumps(body).encode()
+    req = urllib.request.Request(
+        base + path, data=data, headers={"Content-Type": "application/json"}
+    )
     try:
-        with urllib.request.urlopen(base + path, timeout=3) as r:
+        with urllib.request.urlopen(req, timeout=3) as r:
             return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read() or b"{}")
 
 
-# (path, expected status, check on the JSON body, description)
+# (path, request body or None for GET, expected status, check on the JSON body, description)
+# Checks run in order against one server, so the /sell checks change stock as they go.
 CHECKS = [
-    ("/health", 200, lambda b: b.get("status") == "UP" and b.get("items") == 3, "health is UP, 3 items"),
-    ("/items", 200, lambda b: isinstance(b, list) and len(b) > 0, "list has items"),
-    ("/items/APL-1", 200, lambda b: b.get("sku") == "APL-1", "known SKU returns item"),
-    ("/items/NOPE", 404, lambda b: "error" in b, "unknown SKU is 404"),
+    ("/health", None, 200, lambda b: b.get("status") == "UP" and b.get("items") == 3, "health is UP, 3 items"),
+    ("/items", None, 200, lambda b: isinstance(b, list) and len(b) > 0, "list has items"),
+    ("/items/APL-1", None, 200, lambda b: b.get("sku") == "APL-1", "known SKU returns item"),
+    ("/items/NOPE", None, 404, lambda b: "error" in b, "unknown SKU is 404"),
+    ("/items/APL-1/sell", {"quantity": 2}, 200, lambda b: b.get("sku") == "APL-1" and b.get("quantity") == 98, "sell returns updated item"),
+    ("/items/APL-1", None, 200, lambda b: b.get("quantity") == 98, "sale is kept"),
+    ("/items/APL-1/sell", {"quantity": 0}, 400, lambda b: "error" in b, "sell invalid quantity is 400"),
+    ("/items/NOPE/sell", {"quantity": 1}, 404, lambda b: "error" in b, "sell unknown SKU is 404"),
+    ("/items/CHR-1/sell", {"quantity": 1}, 409, lambda b: "error" in b, "sell out of stock is 409"),
 ]
 
 
@@ -63,11 +74,12 @@ def main() -> int:
             return 1
 
         failed = 0
-        for path, want_status, body_ok, what in CHECKS:
-            status, body = call(base, path)
+        for path, req_body, want_status, body_ok, what in CHECKS:
+            status, body = call(base, path, req_body)
             ok = status == want_status and body_ok(body)
             failed += not ok
-            print(f"{'PASS' if ok else 'FAIL'}  GET {path:<14} -> {status}  ({what})")
+            method = "GET " if req_body is None else "POST"
+            print(f"{'PASS' if ok else 'FAIL'}  {method} {path:<18} -> {status}  ({what})")
         print(f"\n{len(CHECKS) - failed}/{len(CHECKS)} smoke checks passed")
         return 1 if failed else 0
     finally:

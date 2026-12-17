@@ -9,7 +9,7 @@ import os
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from app.inventory import Inventory, Item, UnknownItem
+from app.inventory import Inventory, Item, OutOfStock, UnknownItem
 
 
 def seed() -> Inventory:
@@ -46,6 +46,58 @@ class Handler(BaseHTTPRequestHandler):
             except UnknownItem:
                 return self._send(404, {"error": f"unknown sku {sku}"})
         return self._send(404, {"error": "not found"})
+
+    def do_POST(self) -> None:  # noqa: N802 (name required by BaseHTTPRequestHandler)
+        # Always read the body first, even for paths we reject: replying while
+        # unread bytes sit on the socket can make the client see a reset.
+        raw = self._read_body()
+        parts = self.path.split("/")  # "/items/APL-1/sell" -> ["", "items", "APL-1", "sell"]
+        if len(parts) == 4 and parts[1] == "items" and parts[3] == "sell":
+            return self._sell(parts[2], raw)
+        return self._send(404, {"error": "not found"})
+
+    def _read_body(self):
+        """Return the raw request bytes, or None if Content-Length is not a valid size."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        if length < 0:  # rfile.read(-n) would block until the client hangs up
+            return None
+        return self.rfile.read(length)
+
+    def _sell(self, sku: str, raw) -> None:
+        quantity = self._parse_quantity(raw)
+        if quantity is None:
+            return self._send(
+                400, {"error": "body must be JSON like {\"quantity\": <positive integer>}"}
+            )
+        try:
+            item = INVENTORY.remove_stock(sku, quantity)
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+        except UnknownItem:
+            return self._send(404, {"error": f"unknown sku {sku}"})
+        except OutOfStock as e:
+            return self._send(409, {"error": str(e)})
+        return self._send(200, asdict(item))
+
+    @staticmethod
+    def _parse_quantity(raw):
+        """Return the integer "quantity" from the JSON body, or None if it is malformed."""
+        if raw is None:
+            return None
+        try:
+            body = json.loads(raw)
+        except ValueError:  # bad JSON, bad UTF-8, or empty body
+            return None
+        if not isinstance(body, dict):
+            return None
+        quantity = body.get("quantity")
+        # bool is a subclass of int in Python, so True would otherwise count as 1.
+        if not isinstance(quantity, int) or isinstance(quantity, bool):
+            return None
+        return quantity
 
     def log_message(self, *args) -> None:  # keep the terminal quiet
         pass
